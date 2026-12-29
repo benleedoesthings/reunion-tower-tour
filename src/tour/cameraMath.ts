@@ -1,6 +1,8 @@
 export const DEFAULT_FOV = 56;
 export const MIN_ZOOM = 1.0;
 export const MAX_ZOOM = 4.2;
+export const GEODECK_MIN_PITCH = -Math.PI * 0.34;
+export const GEODECK_MAX_PITCH = Math.PI * 0.28;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -57,8 +59,27 @@ export function computeLookAnglesToTarget(
   const dz = to.z - from.z;
   const horiz = Math.hypot(dx, dz) || 1e-6;
   const yaw = Math.atan2(dx, -dz);
-  const pitch = clamp(Math.atan2(dy, horiz), -Math.PI * 0.34, Math.PI * 0.28);
+  const pitch = clamp(Math.atan2(dy, horiz), GEODECK_MIN_PITCH, GEODECK_MAX_PITCH);
   return { yaw, pitch };
+}
+
+/**
+ * Applies pointer/touch drag deltas (in CSS pixels) to GeO-Deck yaw and pitch.
+ * Positive dx moves the scene right (yaw decreases); positive dy moves the scene
+ * down (pitch increases), matching natural touch/panorama dragging on both axes.
+ */
+export function applyGeoDeckDragDelta(
+  yaw: number,
+  pitch: number,
+  dx: number,
+  dy: number,
+  zoom: number
+): { yaw: number; pitch: number } {
+  const sens = 0.0036 / Math.sqrt(clamp(zoom, MIN_ZOOM, MAX_ZOOM));
+  return {
+    yaw: yaw - dx * sens,
+    pitch: clamp(pitch + dy * sens, GEODECK_MIN_PITCH, GEODECK_MAX_PITCH),
+  };
 }
 
 /**

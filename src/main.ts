@@ -13,7 +13,21 @@ function bootstrap(): void {
     throw new Error('Could not locate #scene-canvas element');
   }
 
+  const viewportEl = document.getElementById('app-viewport');
   const world = createWorld(canvas);
+
+  // Sync container height and WebGL renderer to the live visual viewport (handles mobile browser chrome)
+  const handleResize = () => {
+    const vw = Math.round(window.visualViewport?.width ?? window.innerWidth);
+    const vh = Math.round(window.visualViewport?.height ?? window.innerHeight);
+    viewportEl?.style.setProperty('--app-height', `${vh}px`);
+    world.resize(vw, vh);
+  };
+  handleResize();
+  window.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', handleResize);
+  window.visualViewport?.addEventListener('resize', handleResize);
+
   const tower = createReunionTower();
   const city = createDallasCity();
 
@@ -51,12 +65,6 @@ function bootstrap(): void {
   // Initialize cleanly to Day with Classic 1978 Gold LEDs
   world.setTimeOfDay('day', true);
   tower.setLedShow('classic-gold');
-
-  // Responsive viewport resize
-  const handleResize = () => {
-    world.resize(window.innerWidth, window.innerHeight);
-  };
-  window.addEventListener('resize', handleResize);
 
   // Main animation loop
   let prevTime = performance.now();

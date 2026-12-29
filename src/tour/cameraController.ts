@@ -7,8 +7,11 @@ import type { TimeOfDay } from '../scene/world';
 import type { LedShowId } from '../scene/ledShows';
 import {
   DEFAULT_FOV,
+  GEODECK_MAX_PITCH,
+  GEODECK_MIN_PITCH,
   MAX_ZOOM,
   MIN_ZOOM,
+  applyGeoDeckDragDelta,
   clamp,
   computeGeoDeckPosition,
   computeLookAnglesToTarget,
@@ -20,6 +23,19 @@ import {
   yawToDeckAngle,
   zoomLevelToFov,
 } from './cameraMath';
+
+export class VerticalInvertedOrbitControls extends OrbitControls {
+  /**
+   * Reverses vertical orbit (up/down swipe & drag) while preserving horizontal
+   * orbit, damping, pinch-zoom, and polar angle constraints.
+   */
+  _rotateUp(angle: number): void {
+    const proto = OrbitControls.prototype as unknown as {
+      _rotateUp: (this: OrbitControls, angle: number) => void;
+    };
+    proto._rotateUp.call(this, -angle);
+  }
+}
 
 export type TourMode = 'exterior' | 'elevator' | 'geodeck';
 export type ExteriorPreset = 'full' | 'ball' | 'skyline';
@@ -145,10 +161,9 @@ export class CameraController {
   private zoom = 1.0;
   private targetZoom = 1.0;
 
-  // Drag & keyboard interaction state on GeO-Deck
-  private isPointerDown = false;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
+  // Drag, pinch-zoom & keyboard interaction state on GeO-Deck
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist: number | null = null;
   private keysHeld = new Set<string>();
 
   // Guided Tour state
@@ -173,49 +188,71 @@ export class CameraController {
     this.landmarks = landmarks;
     this.callbacks = callbacks;
 
-    this.orbit = new OrbitControls(camera, domElement);
+    this.orbit = new VerticalInvertedOrbitControls(camera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.065;
     this.orbit.minDistance = 42;
     this.orbit.maxDistance = 820;
+    this.orbit.minPolarAngle = 0.08;
     this.orbit.maxPolarAngle = Math.PI / 2 - 0.03;
     this.orbit.target.set(22, 92, -16);
     this.camera.position.set(-158, 126, 188);
+    this.orbit.addEventListener('start', () => {
+      this.extTransitionActive = false;
+    });
     this.orbit.update();
 
     this.bindInputs();
   }
 
+  private getPinchDistance(): number | null {
+    if (this.activePointers.size < 2) return null;
+    const pts = Array.from(this.activePointers.values());
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  }
+
   private bindInputs(): void {
     this.domElement.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'geodeck') return;
-      this.isPointerDown = true;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.domElement.setPointerCapture(e.pointerId);
+      if (this.activePointers.size === 2) {
+        this.lastPinchDist = this.getPinchDistance();
+      }
     });
 
     this.domElement.addEventListener('pointermove', (e) => {
-      if (this.mode !== 'geodeck' || !this.isPointerDown) return;
-      const dx = e.clientX - this.lastPointerX;
-      const dy = e.clientY - this.lastPointerY;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
+      if (this.mode !== 'geodeck') return;
+      const prev = this.activePointers.get(e.pointerId);
+      if (!prev) return;
 
-      // Scale look sensitivity inversely with telescope zoom for fine aiming
-      const sens = 0.0036 / Math.sqrt(this.zoom);
-      this.targetYaw -= dx * sens;
-      this.targetPitch = clamp(this.targetPitch - dy * sens, -Math.PI * 0.34, Math.PI * 0.28);
-      // Keep standing position smoothly on the outward-facing side of the GeO-Deck ring
-      this.targetDeckAngle = yawToDeckAngle(this.targetYaw);
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+
+      if (this.activePointers.size === 1) {
+        const next = applyGeoDeckDragDelta(this.targetYaw, this.targetPitch, dx, dy, this.zoom);
+        this.targetYaw = next.yaw;
+        this.targetPitch = next.pitch;
+        // Keep standing position smoothly on the outward-facing side of the GeO-Deck ring
+        this.targetDeckAngle = yawToDeckAngle(this.targetYaw);
+      } else if (this.activePointers.size === 2) {
+        const newDist = this.getPinchDistance();
+        if (newDist !== null && this.lastPinchDist !== null && this.lastPinchDist > 0) {
+          this.setZoom(this.targetZoom * (newDist / this.lastPinchDist));
+        }
+        this.lastPinchDist = newDist;
+      }
     });
 
     const releasePointer = (e: PointerEvent) => {
-      if (!this.isPointerDown) return;
-      this.isPointerDown = false;
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.delete(e.pointerId);
       if (this.domElement.hasPointerCapture(e.pointerId)) {
         this.domElement.releasePointerCapture(e.pointerId);
       }
+      this.lastPinchDist = null;
     };
     this.domElement.addEventListener('pointerup', releasePointer);
     this.domElement.addEventListener('pointercancel', releasePointer);
@@ -508,10 +545,18 @@ export class CameraController {
         this.targetDeckAngle = yawToDeckAngle(this.targetYaw);
       }
       if (this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp')) {
-        this.targetPitch = clamp(this.targetPitch + walkSpeed * 0.65 * dt, -Math.PI * 0.34, Math.PI * 0.28);
+        this.targetPitch = clamp(
+          this.targetPitch + walkSpeed * 0.65 * dt,
+          GEODECK_MIN_PITCH,
+          GEODECK_MAX_PITCH
+        );
       }
       if (this.keysHeld.has('KeyS') || this.keysHeld.has('ArrowDown')) {
-        this.targetPitch = clamp(this.targetPitch - walkSpeed * 0.65 * dt, -Math.PI * 0.34, Math.PI * 0.28);
+        this.targetPitch = clamp(
+          this.targetPitch - walkSpeed * 0.65 * dt,
+          GEODECK_MIN_PITCH,
+          GEODECK_MAX_PITCH
+        );
       }
 
       const smooth = 1 - Math.exp(-dt * 8.5);

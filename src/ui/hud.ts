@@ -90,6 +90,9 @@ export function createHud(options: HudOptions): HudController {
   const reticleZoomLabel = document.getElementById('reticle-zoom-label')!;
 
   const pinsLayer = document.getElementById('landmark-pins-layer')!;
+  const viewportEl = document.getElementById('app-viewport');
+  const hudTop = document.querySelector<HTMLElement>('.hud-top');
+  const hudBottom = document.querySelector<HTMLElement>('.hud-bottom');
 
   // State
   let pinsVisible = true;
@@ -293,10 +296,12 @@ export function createHud(options: HudOptions): HudController {
       }
     }
 
-    // Project 3D landmarks into screen-space pins (shown on GeO-Deck, or subtly on Exterior skyline view)
+    // Project 3D landmarks into screen-space pins (shown on GeO-Deck)
     const shouldRenderPins = pinsVisible && currentMode === 'geodeck';
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vw = viewportEl?.clientWidth || window.innerWidth;
+    const vh = viewportEl?.clientHeight || window.innerHeight;
+    const topBound = hudTop ? hudTop.getBoundingClientRect().bottom + 12 : 92;
+    const bottomBound = hudBottom ? hudBottom.getBoundingClientRect().top - 8 : vh - 125;
     camera.getWorldDirection(camDir);
 
     for (const lm of landmarks) {
@@ -324,8 +329,8 @@ export function createHud(options: HudOptions): HudController {
       const sx = (worldPos.x * 0.5 + 0.5) * vw;
       const sy = (-worldPos.y * 0.5 + 0.5) * vh;
 
-      // Avoid overlapping top/bottom HUD chrome
-      if (sx < 40 || sx > vw - 40 || sy < 92 || sy > vh - 125) {
+      // Avoid overlapping top/bottom HUD chrome on any viewport size
+      if (sx < 40 || sx > vw - 40 || sy < topBound || sy > bottomBound) {
         el.style.display = 'none';
         continue;
       }
