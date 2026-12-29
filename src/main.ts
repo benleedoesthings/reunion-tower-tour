@@ -1,4 +1,3 @@
-import './styles.css';
 import { LANDMARKS } from './data/landmarks';
 import { createDallasCity } from './scene/dallasCity';
 import type { LedShowId } from './scene/ledShows';
