@@ -36,7 +36,6 @@ export interface GuidedChapter {
   landmarkId?: string;
   timeOfDay?: TimeOfDay;
   ledShow?: LedShowId;
-  durationSec: number;
 }
 
 export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
@@ -49,7 +48,6 @@ export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
     exteriorPreset: 'full',
     timeOfDay: 'day',
     ledShow: 'classic-gold',
-    durationSec: 8,
   },
   {
     id: 'ascent',
@@ -58,7 +56,6 @@ export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
       'Step inside the northeast exterior glass shaft as we glide 470 feet up toward the GeO-Deck with Downtown Dallas rising outside.',
     mode: 'elevator',
     timeOfDay: 'day',
-    durationSec: 9.5,
   },
   {
     id: 'skyline',
@@ -69,7 +66,6 @@ export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
     landmarkId: 'bank-of-america',
     timeOfDay: 'sunset',
     ledShow: 'texas-sunset',
-    durationSec: 9,
   },
   {
     id: 'west-vista',
@@ -80,7 +76,6 @@ export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
     landmarkId: 'margaret-hunt-hill',
     timeOfDay: 'sunset',
     ledShow: 'texas-sunset',
-    durationSec: 9,
   },
   {
     id: 'night-show',
@@ -91,7 +86,6 @@ export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
     exteriorPreset: 'ball',
     timeOfDay: 'night',
     ledShow: 'aurora',
-    durationSec: 10,
   },
 ];
 
@@ -160,7 +154,6 @@ export class CameraController {
   // Guided Tour state
   private guidedActive = false;
   private guidedChapterIdx = 0;
-  private guidedElapsed = 0;
 
   // Reusable scratch vectors
   private readonly tmpPos = new THREE.Vector3();
@@ -467,7 +460,6 @@ export class CameraController {
 
   private goToGuidedChapter(idx: number): void {
     this.guidedChapterIdx = idx;
-    this.guidedElapsed = 0;
     const ch = GUIDED_CHAPTERS[idx];
 
     if (ch.timeOfDay) this.callbacks.onRequestTimeOfDay(ch.timeOfDay);
@@ -614,19 +606,6 @@ export class CameraController {
         stand.z + lookDirZ * 100
       );
       this.camera.lookAt(this.tmpLook);
-    }
-
-    // Advance guided tour timer
-    if (this.guidedActive) {
-      const ch = GUIDED_CHAPTERS[this.guidedChapterIdx];
-      this.guidedElapsed += dt;
-      if (this.guidedElapsed >= ch.durationSec) {
-        if (this.guidedChapterIdx + 1 < GUIDED_CHAPTERS.length) {
-          this.goToGuidedChapter(this.guidedChapterIdx + 1);
-        } else {
-          this.stopGuidedTour();
-        }
-      }
     }
 
     // Compute live telemetry readout
