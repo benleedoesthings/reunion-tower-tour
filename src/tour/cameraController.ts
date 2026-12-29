@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Landmark } from '../data/landmarks';
 import { METERS_TO_FEET } from '../data/landmarks';
 import { TOWER_SPECS, type ReunionTowerRig } from '../scene/reunionTower';
