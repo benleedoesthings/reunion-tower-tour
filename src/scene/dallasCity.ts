@@ -874,7 +874,7 @@ export function createDallasCity(): DallasCityRig {
 
     let maxH = 26;
     if (x < -480) {
-      // Oak Cliff / West Dallas across Trinity River — crisp miniature low-rises
+      // Oak Cliff / West Dallas across Trinity River - crisp miniature low-rises
       maxH = 22;
     } else if (distFromDowntownCore < 380) {
       maxH = 148 * (1 - distFromDowntownCore / 460) + 38;

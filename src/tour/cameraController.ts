@@ -57,7 +57,7 @@ export const GUIDED_CHAPTERS: readonly GuidedChapter[] = [
     id: 'welcome',
     title: 'Welcome to "The Ball"',
     caption:
-      'Completed in 1978, Reunion Tower rises 561 feet above Dallas—four concrete shafts supporting a three-story geodesic sphere wrapped in 259 programmable LEDs.',
+      'Completed in 1978, Reunion Tower rises 561 feet above Dallas. Four concrete shafts support a three-story geodesic sphere wrapped in 259 programmable LEDs.',
     mode: 'exterior',
     exteriorPreset: 'full',
     timeOfDay: 'day',

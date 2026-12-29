@@ -1,4 +1,4 @@
-# Reunion Tower Dallas — 3D Virtual Tour 🔮
+# Reunion Tower Dallas - 3D Virtual Tour 🔮
 
 An interactive 3D diorama of **Reunion Tower ("The Ball")** and Downtown Dallas, built with **TypeScript, Three.js, and Vite**.
 
