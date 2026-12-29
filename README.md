@@ -40,18 +40,18 @@ Anyway, it's a big ball on a stick. 🔮
 
 ## Getting Started
 
-```bash
-npm install
-npm run dev
-```
+[pnpm](https://pnpm.io/) is required to run this project.
 
-(Yes, that's `npm`. And he forgot to ask AI to use `pnpm` instead of `npm` this time. Next time.)
+```bash
+pnpm install
+pnpm dev
+```
 
 ## Scripts
 
-- `npm run dev`: Start the Vite dev server
-- `npm test`: Run Vitest unit tests
-- `npm run build`: Type-check with TypeScript and build the production bundle
+- `pnpm dev`: Start the Vite dev server
+- `pnpm test`: Run Vitest unit tests
+- `pnpm build`: Type-check with TypeScript and build the production bundle
 
 ## Disclaimer
 
