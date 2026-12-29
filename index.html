@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reunion Tower Dallas — 3D Architectural Virtual Tour</title>
+    <meta
+      name="description"
+      content="Explore an interactive 3D architectural diorama of Reunion Tower in Dallas, Texas. Ride the exterior glass elevator to the 470 ft GeO-Deck, survey the 360-degree Dallas skyline, and trigger 259-LED light shows."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310151d'/%3E%3Ccircle cx='16' cy='11' r='7' fill='none' stroke='%23d8aa54' stroke-width='2'/%3E%3Ccircle cx='16' cy='11' r='2.5' fill='%23d8aa54'/%3E%3Crect x='14.5' y='18' width='3' height='10' rx='1' fill='%23e6e1d8'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main class="viewport" id="app-viewport">
+      <canvas id="scene-canvas" aria-label="Interactive 3D view of Reunion Tower and Dallas skyline"></canvas>
+
+      <!-- 3D-projected landmark markers overlay -->
+      <div id="landmark-pins-layer" class="pins-layer" aria-label="Dallas skyline landmark markers"></div>
+
+      <!-- Subtle architectural telescope viewfinder (visible when zoomed on GeO-Deck) -->
+      <div id="telescope-reticle" class="telescope-reticle" aria-hidden="true">
+        <div class="reticle-ring"></div>
+        <div class="reticle-cross-h"></div>
+        <div class="reticle-cross-v"></div>
+        <span id="reticle-zoom-label" class="reticle-label">2.8×</span>
+      </div>
+
+      <!-- Top Header Bar -->
+      <header class="hud-top">
+        <section class="brand-panel glass-panel" aria-label="Tower telemetry">
+          <div class="brand-header">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <div>
+              <h1>Reunion Tower</h1>
+              <p class="brand-sub">Dallas, Texas · 561 ft Architectural Diorama</p>
+            </div>
+          </div>
+          <div class="telemetry-row" aria-live="polite">
+            <span class="telemetry-item">
+              <span class="telemetry-label">MODE</span>
+              <span id="telemetry-mode" class="telemetry-value">EXTERIOR</span>
+            </span>
+            <span class="telemetry-sep" aria-hidden="true"></span>
+            <span class="telemetry-item">
+              <span class="telemetry-label">ALT</span>
+              <span id="telemetry-alt" class="telemetry-value mono">433 FT</span>
+            </span>
+            <span class="telemetry-sep" aria-hidden="true"></span>
+            <span class="telemetry-item">
+              <span class="telemetry-label">HDG</span>
+              <span id="telemetry-hdg" class="telemetry-value mono">050° NE</span>
+            </span>
+          </div>
+        </section>
+
+        <section class="atmosphere-panel glass-panel" aria-label="Lighting and LED light show controls">
+          <div class="segmented" role="group" aria-label="Time of day">
+            <button type="button" id="tod-day" class="seg-btn active" data-tod="day">Day</button>
+            <button type="button" id="tod-sunset" class="seg-btn" data-tod="sunset">Sunset</button>
+            <button type="button" id="tod-night" class="seg-btn" data-tod="night">Night</button>
+          </div>
+          <div class="led-control">
+            <label for="led-show-select" class="led-label">259 LEDs</label>
+            <select id="led-show-select" class="led-select" aria-label="Select geodesic dome light show">
+              <option value="classic-gold">Classic 1978 Gold</option>
+              <option value="texas-sunset">Texas Sunset</option>
+              <option value="lone-star">Lone Star Pulse</option>
+              <option value="dallas-blue">Dallas Spiral</option>
+              <option value="aurora">Skyline Aurora</option>
+            </select>
+          </div>
+        </section>
+      </header>
+
+      <!-- Elevator Ascent / Descent Status Banner -->
+      <aside id="elevator-banner" class="elevator-banner glass-panel hidden" aria-live="polite">
+        <div class="elevator-header">
+          <span class="elevator-title" id="elevator-title">Ascending Northeast Glass Shaft</span>
+          <span class="elevator-alt mono" id="elevator-alt-readout">0 FT / 470 FT</span>
+        </div>
+        <div class="elevator-track">
+          <div id="elevator-progress-bar" class="elevator-fill"></div>
+        </div>
+        <div class="elevator-actions">
+          <span class="elevator-hint">Looking NE toward Bank of America Plaza &amp; Downtown</span>
+          <button type="button" id="btn-elevator-skip" class="ghost-btn">Step onto GeO-Deck</button>
+        </div>
+      </aside>
+
+      <!-- Guided Tour Story Caption Card -->
+      <aside id="guided-banner" class="guided-banner glass-panel hidden" aria-live="polite">
+        <div class="guided-meta">
+          <span id="guided-step-label" class="guided-step mono">CHAPTER 1 / 5</span>
+          <button type="button" id="btn-guided-close" class="icon-close" aria-label="Exit guided tour">&times;</button>
+        </div>
+        <h2 id="guided-title" class="guided-title">Welcome to "The Ball"</h2>
+        <p id="guided-caption" class="guided-caption"></p>
+        <div class="guided-nav">
+          <button type="button" id="btn-guided-prev" class="ghost-btn">Previous</button>
+          <button type="button" id="btn-guided-next" class="accent-btn">Next Stop</button>
+        </div>
+      </aside>
+
+      <!-- Contextual Halo-Inspired Landmark Info Card -->
+      <aside id="landmark-card" class="landmark-card glass-panel hidden" aria-label="Selected Dallas landmark details">
+        <div class="landmark-card-top">
+          <span id="landmark-category" class="landmark-cat">SKYSCRAPER</span>
+          <button type="button" id="btn-landmark-close" class="icon-close" aria-label="Close landmark card">&times;</button>
+        </div>
+        <h2 id="landmark-name" class="landmark-name">Bank of America Plaza</h2>
+        <p id="landmark-subtitle" class="landmark-subtitle">Tallest Skyscraper in Dallas</p>
+        <dl class="landmark-specs">
+          <div>
+            <dt>Height</dt>
+            <dd id="landmark-height" class="mono">921 ft</dd>
+          </div>
+          <div>
+            <dt>Distance</dt>
+            <dd id="landmark-distance" class="mono">0.28 mi · NE</dd>
+          </div>
+          <div>
+            <dt>Completed</dt>
+            <dd id="landmark-year" class="mono">1985</dd>
+          </div>
+        </dl>
+        <p id="landmark-desc" class="landmark-desc"></p>
+        <div class="landmark-actions">
+          <button type="button" id="btn-landmark-telescope" class="accent-btn">Focus Telescope</button>
+          <button type="button" id="btn-landmark-reset-zoom" class="ghost-btn">Reset Zoom</button>
+        </div>
+      </aside>
+
+      <!-- Bottom Interactive Dock -->
+      <footer class="hud-bottom">
+        <!-- Contextual Exterior Presets Bar -->
+        <div id="exterior-subbar" class="subbar glass-panel">
+          <span class="subbar-label">View</span>
+          <button type="button" id="preset-full" class="chip-btn active" data-preset="full">Full Tower</button>
+          <button type="button" id="preset-ball" class="chip-btn" data-preset="ball">Geodesic Ball</button>
+          <button type="button" id="preset-skyline" class="chip-btn" data-preset="skyline">Skyline Profile</button>
+          <span class="subbar-hint">Drag to orbit · Scroll to zoom</span>
+        </div>
+
+        <!-- Contextual GeO-Deck Overlook Bar (Compass, Walk Ring, Telescope, Pins) -->
+        <div id="geodeck-subbar" class="subbar glass-panel hidden">
+          <div class="compass-group" role="group" aria-label="GeO-Deck compass directions">
+            <button type="button" id="btn-walk-left" class="chip-btn" title="Walk counter-clockwise (A / Left)">&larr;</button>
+            <button type="button" class="compass-btn" data-bearing="0">N</button>
+            <button type="button" class="compass-btn" data-bearing="50">NE</button>
+            <button type="button" class="compass-btn" data-bearing="90">E</button>
+            <button type="button" class="compass-btn" data-bearing="135">SE</button>
+            <button type="button" class="compass-btn" data-bearing="180">S</button>
+            <button type="button" class="compass-btn" data-bearing="270">W</button>
+            <button type="button" class="compass-btn" data-bearing="300">NW</button>
+            <button type="button" id="btn-walk-right" class="chip-btn" title="Walk clockwise (D / Right)">&rarr;</button>
+          </div>
+          <span class="subbar-divider" aria-hidden="true"></span>
+          <div class="deck-tools">
+            <button type="button" id="btn-telescope" class="chip-btn">Telescope <span id="zoom-badge" class="mono">1.0×</span></button>
+            <button type="button" id="btn-toggle-pins" class="chip-btn active">Landmarks</button>
+            <button type="button" id="btn-ride-down" class="chip-btn">Ride Down</button>
+          </div>
+        </div>
+
+        <!-- Primary Mode Dock -->
+        <nav class="tour-dock glass-panel" aria-label="Tour navigation modes">
+          <button type="button" id="mode-exterior" class="dock-btn active" data-mode="exterior">
+            <span class="dock-key mono">1</span>
+            <span>Exterior Model</span>
+          </button>
+          <button type="button" id="mode-elevator" class="dock-btn" data-mode="elevator">
+            <span class="dock-key mono">2</span>
+            <span>Ride Elevator</span>
+          </button>
+          <button type="button" id="mode-geodeck" class="dock-btn" data-mode="geodeck">
+            <span class="dock-key mono">3</span>
+            <span>GeO-Deck (470 ft)</span>
+          </button>
+          <button type="button" id="mode-guided" class="dock-btn dock-accent" data-mode="guided">
+            <span>Guided Tour</span>
+          </button>
+        </nav>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
