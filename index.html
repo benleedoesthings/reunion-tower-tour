@@ -87,10 +87,25 @@
           <div id="elevator-progress-bar" class="elevator-fill"></div>
         </div>
         <div class="elevator-actions">
-          <span class="elevator-hint">Looking NE toward Bank of America Plaza &amp; Downtown</span>
+          <span class="elevator-hint">WASD / Pad move · Arrows / Drag look</span>
           <button type="button" id="btn-elevator-skip" class="ghost-btn">Step onto GeO-Deck</button>
         </div>
       </aside>
+
+      <!-- Proximity Glass Door Prompt -->
+      <button type="button" id="door-prompt" class="door-prompt glass-panel hidden" aria-live="polite">
+        <span class="door-prompt-dot" aria-hidden="true"></span>
+        <span id="door-prompt-label">Tap door to open</span>
+        <span class="door-prompt-key mono">E</span>
+      </button>
+
+      <!-- Touchscreen Virtual Analog Movement Joystick -->
+      <div id="touch-joystick" class="touch-joystick hidden" role="group" aria-label="Touch movement joystick">
+        <div class="joystick-ring">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+        <span class="joystick-label">MOVE</span>
+      </div>
 
       <!-- Guided Tour Story Caption Card -->
       <aside id="guided-banner" class="guided-banner glass-panel hidden" aria-live="polite">
@@ -146,10 +161,10 @@
           <span class="subbar-hint">Drag to orbit · Scroll to zoom</span>
         </div>
 
-        <!-- Contextual GeO-Deck Overlook Bar (Compass, Walk Ring, Telescope, Pins) -->
+        <!-- Contextual GeO-Deck Overlook Bar (Compass, Walk Ring, Telescope, Pins, Pad) -->
         <div id="geodeck-subbar" class="subbar glass-panel hidden">
           <div class="compass-group" role="group" aria-label="GeO-Deck compass directions">
-            <button type="button" id="btn-walk-left" class="chip-btn" title="Walk counter-clockwise (A / Left)">&larr;</button>
+            <button type="button" id="btn-walk-left" class="chip-btn" title="Walk counter-clockwise">&larr;</button>
             <button type="button" class="compass-btn" data-bearing="0">N</button>
             <button type="button" class="compass-btn" data-bearing="50">NE</button>
             <button type="button" class="compass-btn" data-bearing="90">E</button>
@@ -157,12 +172,13 @@
             <button type="button" class="compass-btn" data-bearing="180">S</button>
             <button type="button" class="compass-btn" data-bearing="270">W</button>
             <button type="button" class="compass-btn" data-bearing="300">NW</button>
-            <button type="button" id="btn-walk-right" class="chip-btn" title="Walk clockwise (D / Right)">&rarr;</button>
+            <button type="button" id="btn-walk-right" class="chip-btn" title="Walk clockwise">&rarr;</button>
           </div>
           <span class="subbar-divider" aria-hidden="true"></span>
           <div class="deck-tools">
             <button type="button" id="btn-telescope" class="chip-btn">Telescope <span id="zoom-badge" class="mono">1.0×</span></button>
             <button type="button" id="btn-toggle-pins" class="chip-btn active">Landmarks</button>
+            <button type="button" id="btn-toggle-pad" class="chip-btn">Pad</button>
             <button type="button" id="btn-ride-down" class="chip-btn">Ride Down</button>
           </div>
         </div>

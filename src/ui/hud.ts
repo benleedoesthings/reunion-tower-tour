@@ -14,6 +14,7 @@ import {
   type TelemetrySnapshot,
   type TourMode,
 } from '../tour/cameraController';
+import { GEODECK_PHYSICS, isSegmentOccludedByCircle } from '../tour/walkPhysics';
 
 interface HudOptions {
   landmarks: readonly Landmark[];
@@ -58,7 +59,13 @@ export function createHud(options: HudOptions): HudController {
   const telescopeBtn = document.getElementById('btn-telescope')!;
   const zoomBadge = document.getElementById('zoom-badge')!;
   const togglePinsBtn = document.getElementById('btn-toggle-pins')!;
+  const togglePadBtn = document.getElementById('btn-toggle-pad')!;
   const rideDownBtn = document.getElementById('btn-ride-down')!;
+
+  const doorPrompt = document.getElementById('door-prompt')!;
+  const doorPromptLabel = document.getElementById('door-prompt-label')!;
+  const touchJoystick = document.getElementById('touch-joystick')!;
+  const joystickKnob = document.getElementById('joystick-knob')!;
 
   const elevatorBanner = document.getElementById('elevator-banner')!;
   const elevatorTitle = document.getElementById('elevator-title')!;
@@ -98,6 +105,9 @@ export function createHud(options: HudOptions): HudController {
   let pinsVisible = true;
   let selectedLandmark: Landmark | null = null;
   let currentMode: TourMode = 'exterior';
+  // Show virtual joystick automatically on touch/narrow screens, or when user toggles Pad
+  let padEnabled =
+    window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 760;
 
   // Build projected 3D landmark pin DOM elements
   const pinElements = new Map<string, HTMLButtonElement>();
@@ -163,7 +173,78 @@ export function createHud(options: HudOptions): HudController {
     togglePinsBtn.classList.toggle('active', pinsVisible);
   });
 
-  elevatorSkipBtn.addEventListener('click', () => controller.enterGeoDeck(50));
+  const syncPadVisibility = () => {
+    const show = padEnabled && (currentMode === 'geodeck' || currentMode === 'elevator');
+    touchJoystick.classList.toggle('hidden', !show);
+    togglePadBtn.classList.toggle('active', padEnabled);
+  };
+
+  togglePadBtn.addEventListener('click', () => {
+    padEnabled = !padEnabled;
+    if (!padEnabled) controller.setVirtualMoveInput(0, 0);
+    syncPadVisibility();
+  });
+
+  doorPrompt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    controller.toggleDoor();
+  });
+
+  // Multi-touch safe virtual analog joystick
+  let joyPointerId: number | null = null;
+  let joyOriginX = 0;
+  let joyOriginY = 0;
+  const maxJoyRadius = 32;
+
+  const resetJoystick = () => {
+    joyPointerId = null;
+    joystickKnob.style.transform = 'translate3d(0, 0, 0)';
+    controller.setVirtualMoveInput(0, 0);
+  };
+
+  touchJoystick.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    const rect = touchJoystick.getBoundingClientRect();
+    joyOriginX = rect.left + rect.width / 2;
+    joyOriginY = rect.top + rect.height / 2 - 6;
+    touchJoystick.setPointerCapture(e.pointerId);
+    const dx = e.clientX - joyOriginX;
+    const dy = e.clientY - joyOriginY;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxJoyRadius);
+    const nx = dist > 0 ? (dx / dist) * clamped : 0;
+    const ny = dist > 0 ? (dy / dist) * clamped : 0;
+    joystickKnob.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
+    controller.setVirtualMoveInput(-ny / maxJoyRadius, nx / maxJoyRadius);
+  });
+
+  touchJoystick.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    e.stopPropagation();
+    const dx = e.clientX - joyOriginX;
+    const dy = e.clientY - joyOriginY;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxJoyRadius);
+    const nx = dist > 0 ? (dx / dist) * clamped : 0;
+    const ny = dist > 0 ? (dy / dist) * clamped : 0;
+    joystickKnob.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
+    controller.setVirtualMoveInput(-ny / maxJoyRadius, nx / maxJoyRadius);
+  });
+
+  const endJoy = (e: PointerEvent) => {
+    if (e.pointerId !== joyPointerId) return;
+    e.stopPropagation();
+    if (touchJoystick.hasPointerCapture(e.pointerId)) {
+      touchJoystick.releasePointerCapture(e.pointerId);
+    }
+    resetJoystick();
+  };
+  touchJoystick.addEventListener('pointerup', endJoy);
+  touchJoystick.addEventListener('pointercancel', endJoy);
+
+  elevatorSkipBtn.addEventListener('click', () => controller.enterGeoDeck());
 
   guidedPrevBtn.addEventListener('click', () => controller.prevGuidedChapter());
   guidedNextBtn.addEventListener('click', () => controller.nextGuidedChapter());
@@ -212,7 +293,10 @@ export function createHud(options: HudOptions): HudController {
 
     if (mode !== 'geodeck') {
       telescopeReticle.classList.remove('visible');
+      doorPrompt.classList.add('hidden');
     }
+    resetJoystick();
+    syncPadVisibility();
   };
 
   const syncTimeOfDayUI = (mode: TimeOfDay) => {
@@ -246,11 +330,13 @@ export function createHud(options: HudOptions): HudController {
   const updateFrame = (telemetry: TelemetrySnapshot) => {
     // Telemetry readouts
     telemetryMode.textContent =
-      telemetry.mode === 'exterior'
+      telemetry.zone === 'exterior'
         ? 'EXTERIOR'
-        : telemetry.mode === 'elevator'
+        : telemetry.zone === 'elevator'
           ? 'ELEVATOR'
-          : 'GEO-DECK';
+          : telemetry.zone === 'outdoor'
+            ? 'GEO-DECK · OUT'
+            : 'GEO-DECK · IN';
     telemetryAlt.textContent = `${telemetry.altitudeFeet} FT`;
     const degRounded = Math.round(telemetry.bearingDegrees)
       .toString()
@@ -266,6 +352,16 @@ export function createHud(options: HudOptions): HudController {
       const displayAlt = Math.max(0, Math.min(470, telemetry.altitudeFeet));
       elevatorAltReadout.textContent = `${displayAlt} FT / 470 FT`;
       elevatorProgressBar.style.width = `${Math.round((displayAlt / 470) * 100)}%`;
+    }
+
+    // Proximity glass door prompt
+    if (telemetry.mode === 'geodeck' && telemetry.nearDoor) {
+      doorPromptLabel.textContent = telemetry.doorOpen
+        ? 'Tap door to close'
+        : 'Tap door to open';
+      doorPrompt.classList.remove('hidden');
+    } else {
+      doorPrompt.classList.add('hidden');
     }
 
     // GeO-Deck compass highlight & telescope reticle
@@ -307,6 +403,20 @@ export function createHud(options: HudOptions): HudController {
     for (const lm of landmarks) {
       const el = pinElements.get(lm.id)!;
       if (!shouldRenderPins) {
+        el.style.display = 'none';
+        continue;
+      }
+
+      // Hide pins occluded by the solid central GeO-Deck core cylinder
+      if (
+        isSegmentOccludedByCircle(
+          camera.position.x,
+          camera.position.z,
+          lm.x,
+          lm.z,
+          GEODECK_PHYSICS.coreRadius
+        )
+      ) {
         el.style.display = 'none';
         continue;
       }

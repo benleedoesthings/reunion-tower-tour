@@ -936,3 +936,122 @@ body {
     display: none;
   }
 }
+
+/* =========================================================================
+   PROXIMITY GLASS DOOR PROMPT & TOUCH VIRTUAL JOYSTICK
+   ========================================================================= */
+.door-prompt {
+  position: absolute;
+  bottom: calc(134px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(34, 255, 122, 0.48);
+  background: rgba(13, 20, 28, 0.86);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  z-index: 26;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.door-prompt:hover {
+  border-color: rgba(34, 255, 122, 0.85);
+  background: rgba(16, 28, 36, 0.94);
+  transform: translateX(-50%) scale(1.03);
+}
+
+.door-prompt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22ff7a;
+  box-shadow: 0 0 8px rgba(34, 255, 122, 0.85);
+}
+
+.door-prompt-key {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
+.touch-joystick {
+  position: absolute;
+  left: calc(18px + env(safe-area-inset-left, 0px));
+  bottom: calc(134px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  z-index: 22;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.joystick-ring {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: rgba(16, 21, 29, 0.44);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.joystick-knob {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, rgba(242, 202, 122, 0.92), rgba(200, 148, 60, 0.82));
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+}
+
+.joystick-label {
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+@media (max-width: 760px) {
+  .door-prompt {
+    bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+
+  .door-prompt-key {
+    display: none;
+  }
+
+  .touch-joystick {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .joystick-ring {
+    width: 92px;
+    height: 92px;
+  }
+
+  .joystick-knob {
+    width: 38px;
+    height: 38px;
+  }
+}

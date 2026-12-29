@@ -100,7 +100,7 @@ export function createWorld(canvas: HTMLCanvasElement): WorldContext {
   const width = canvas.clientWidth || window.innerWidth;
   const height = canvas.clientHeight || window.innerHeight;
 
-  const camera = new THREE.PerspectiveCamera(50, width / height, 0.4, 9000);
+  const camera = new THREE.PerspectiveCamera(50, width / height, 0.12, 7500);
   camera.position.set(165, 130, 195);
 
   const renderer = new THREE.WebGLRenderer({
