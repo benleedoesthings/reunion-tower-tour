@@ -1,6 +1,4 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { VerticalInvertedOrbitControls } from './cameraController';
 import {
   DEFAULT_FOV,
   GEODECK_MAX_PITCH,
@@ -51,7 +49,7 @@ describe('cameraMath', () => {
     expect(y1).toBeCloseTo(143.8, 5);
   });
 
-  it('reverses vertical drag pitch while preserving horizontal yaw and zoom damping', () => {
+  it('reverses vertical drag pitch for GeO-Deck and Elevator while preserving horizontal yaw and zoom damping', () => {
     const swipeUp = applyGeoDeckDragDelta(0, 0, 0, -50, 1);
     expect(swipeUp.pitch).toBeLessThan(0);
 
@@ -66,28 +64,5 @@ describe('cameraMath', () => {
 
     expect(applyGeoDeckDragDelta(0, 0, 0, -5000, 1).pitch).toBe(GEODECK_MIN_PITCH);
     expect(applyGeoDeckDragDelta(0, 0, 0, 5000, 1).pitch).toBe(GEODECK_MAX_PITCH);
-  });
-});
-
-describe('VerticalInvertedOrbitControls', () => {
-  it('inverts vertical orbit delta while leaving horizontal orbit unchanged', () => {
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
-    camera.position.set(0, 100, 200);
-    const orbit = new VerticalInvertedOrbitControls(camera, null);
-    orbit.enableDamping = false;
-    orbit.target.set(0, 90, 0);
-    orbit.update();
-
-    const phiBefore = orbit.getPolarAngle();
-    const thetaBefore = orbit.getAzimuthalAngle();
-
-    orbit._rotateUp(0.2);
-    orbit.update();
-    expect(orbit.getPolarAngle()).toBeGreaterThan(phiBefore);
-
-    const internal = orbit as unknown as { _rotateLeft: (a: number) => void };
-    internal._rotateLeft(0.2);
-    orbit.update();
-    expect(orbit.getAzimuthalAngle()).toBeLessThan(thetaBefore);
   });
 });

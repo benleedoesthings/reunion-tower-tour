@@ -24,19 +24,6 @@ import {
   zoomLevelToFov,
 } from './cameraMath';
 
-export class VerticalInvertedOrbitControls extends OrbitControls {
-  /**
-   * Reverses vertical orbit (up/down swipe & drag) while preserving horizontal
-   * orbit, damping, pinch-zoom, and polar angle constraints.
-   */
-  _rotateUp(angle: number): void {
-    const proto = OrbitControls.prototype as unknown as {
-      _rotateUp: (this: OrbitControls, angle: number) => void;
-    };
-    proto._rotateUp.call(this, -angle);
-  }
-}
-
 export type TourMode = 'exterior' | 'elevator' | 'geodeck';
 export type ExteriorPreset = 'full' | 'ball' | 'skyline';
 
@@ -150,6 +137,10 @@ export class CameraController {
   private elevatorDirection: 'up' | 'down' = 'up';
   private elevatorDurationSec = 8.2;
   private elevatorRunning = false;
+  private elevatorYawOffset = 0;
+  private targetElevatorYawOffset = 0;
+  private elevatorPitchOffset = 0;
+  private targetElevatorPitchOffset = 0;
 
   // GeO-Deck state (standing on circular open-air ring at 470 ft)
   private deckAngle = -Math.PI / 4; // Initial position facing NE Downtown skyline
@@ -161,7 +152,7 @@ export class CameraController {
   private zoom = 1.0;
   private targetZoom = 1.0;
 
-  // Drag, pinch-zoom & keyboard interaction state on GeO-Deck
+  // Drag, pinch-zoom & keyboard interaction state on GeO-Deck and Elevator
   private activePointers = new Map<number, { x: number; y: number }>();
   private lastPinchDist: number | null = null;
   private keysHeld = new Set<string>();
@@ -188,7 +179,7 @@ export class CameraController {
     this.landmarks = landmarks;
     this.callbacks = callbacks;
 
-    this.orbit = new VerticalInvertedOrbitControls(camera, domElement);
+    this.orbit = new OrbitControls(camera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.065;
     this.orbit.minDistance = 42;
@@ -213,16 +204,16 @@ export class CameraController {
 
   private bindInputs(): void {
     this.domElement.addEventListener('pointerdown', (e) => {
-      if (this.mode !== 'geodeck') return;
+      if (this.mode !== 'geodeck' && this.mode !== 'elevator') return;
       this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.domElement.setPointerCapture(e.pointerId);
-      if (this.activePointers.size === 2) {
+      if (this.mode === 'geodeck' && this.activePointers.size === 2) {
         this.lastPinchDist = this.getPinchDistance();
       }
     });
 
     this.domElement.addEventListener('pointermove', (e) => {
-      if (this.mode !== 'geodeck') return;
+      if (this.mode !== 'geodeck' && this.mode !== 'elevator') return;
       const prev = this.activePointers.get(e.pointerId);
       if (!prev) return;
 
@@ -231,18 +222,30 @@ export class CameraController {
       prev.x = e.clientX;
       prev.y = e.clientY;
 
-      if (this.activePointers.size === 1) {
-        const next = applyGeoDeckDragDelta(this.targetYaw, this.targetPitch, dx, dy, this.zoom);
-        this.targetYaw = next.yaw;
-        this.targetPitch = next.pitch;
-        // Keep standing position smoothly on the outward-facing side of the GeO-Deck ring
-        this.targetDeckAngle = yawToDeckAngle(this.targetYaw);
-      } else if (this.activePointers.size === 2) {
-        const newDist = this.getPinchDistance();
-        if (newDist !== null && this.lastPinchDist !== null && this.lastPinchDist > 0) {
-          this.setZoom(this.targetZoom * (newDist / this.lastPinchDist));
+      if (this.mode === 'geodeck') {
+        if (this.activePointers.size === 1) {
+          const next = applyGeoDeckDragDelta(this.targetYaw, this.targetPitch, dx, dy, this.zoom);
+          this.targetYaw = next.yaw;
+          this.targetPitch = next.pitch;
+          // Keep standing position smoothly on the outward-facing side of the GeO-Deck ring
+          this.targetDeckAngle = yawToDeckAngle(this.targetYaw);
+        } else if (this.activePointers.size === 2) {
+          const newDist = this.getPinchDistance();
+          if (newDist !== null && this.lastPinchDist !== null && this.lastPinchDist > 0) {
+            this.setZoom(this.targetZoom * (newDist / this.lastPinchDist));
+          }
+          this.lastPinchDist = newDist;
         }
-        this.lastPinchDist = newDist;
+      } else if (this.mode === 'elevator' && this.activePointers.size === 1) {
+        const next = applyGeoDeckDragDelta(
+          this.targetElevatorYawOffset,
+          this.targetElevatorPitchOffset,
+          dx,
+          dy,
+          1.0
+        );
+        this.targetElevatorYawOffset = clamp(next.yaw, -Math.PI * 0.34, Math.PI * 0.34);
+        this.targetElevatorPitchOffset = clamp(next.pitch, GEODECK_MIN_PITCH, GEODECK_MAX_PITCH);
       }
     });
 
@@ -292,6 +295,8 @@ export class CameraController {
     this.mode = 'exterior';
     this.orbit.enabled = true;
     this.elevatorRunning = false;
+    this.activePointers.clear();
+    this.lastPinchDist = null;
     this.targetZoom = 1.0;
 
     this.extStartPos.copy(this.camera.position);
@@ -322,11 +327,17 @@ export class CameraController {
     this.mode = 'elevator';
     this.orbit.enabled = false;
     this.extTransitionActive = false;
+    this.activePointers.clear();
+    this.lastPinchDist = null;
     this.targetZoom = 1.0;
 
     this.elevatorDirection = direction;
     this.elevatorProgress = direction === 'up' ? 0 : 1;
     this.elevatorRunning = true;
+    this.elevatorYawOffset = 0;
+    this.targetElevatorYawOffset = 0;
+    this.elevatorPitchOffset = 0;
+    this.targetElevatorPitchOffset = 0;
 
     const initialY = elevatorProgressToAltitudeY(
       this.elevatorProgress,
@@ -344,6 +355,8 @@ export class CameraController {
     this.orbit.enabled = false;
     this.extTransitionActive = false;
     this.elevatorRunning = false;
+    this.activePointers.clear();
+    this.lastPinchDist = null;
     this.tower.setHeroElevatorY(TOWER_SPECS.elevatorMaxY);
 
     if (initialBearingDeg !== undefined) {
@@ -532,6 +545,25 @@ export class CameraController {
 
       this.tower.getHeroElevatorCameraPose(this.tmpPos, this.tmpLook);
       this.camera.position.copy(this.tmpPos);
+
+      const smooth = 1 - Math.exp(-dt * 8.5);
+      this.elevatorYawOffset += (this.targetElevatorYawOffset - this.elevatorYawOffset) * smooth;
+      this.elevatorPitchOffset +=
+        (this.targetElevatorPitchOffset - this.elevatorPitchOffset) * smooth;
+
+      const baseAngles = computeLookAnglesToTarget(this.tmpPos, this.tmpLook);
+      const elevYaw = baseAngles.yaw + this.elevatorYawOffset;
+      const elevPitch = clamp(
+        baseAngles.pitch + this.elevatorPitchOffset,
+        GEODECK_MIN_PITCH,
+        GEODECK_MAX_PITCH
+      );
+      const cosP = Math.cos(elevPitch);
+      this.tmpLook.set(
+        this.tmpPos.x + Math.sin(elevYaw) * cosP * 100,
+        this.tmpPos.y + Math.sin(elevPitch) * 100,
+        this.tmpPos.z - Math.cos(elevYaw) * cosP * 100
+      );
       this.camera.lookAt(this.tmpLook);
     } else if (this.mode === 'geodeck') {
       // Keyboard circular walking & pitch control
